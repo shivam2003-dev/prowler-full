@@ -73,7 +73,7 @@ export function RiskPlotClient({
           <span style={{ color: scoreColor, fontWeight: "bold" }}>
             {point.x}%
           </span>{" "}
-          Prowler ThreatScore
+          Prawler ThreatScore
         </p>
         <div className="mt-2">
           <AlertPill value={point.y} />
@@ -93,7 +93,7 @@ export function RiskPlotClient({
                 Risk Plot
               </h3>
               <p className="text-text-neutral-tertiary mt-1 text-xs">
-                Prowler ThreatScore is severity-weighted, not quantity-based.
+                Prawler ThreatScore is severity-weighted, not quantity-based.
                 Higher severity findings have greater impact on the score.
               </p>
             </div>
@@ -102,7 +102,7 @@ export function RiskPlotClient({
               data={data}
               xAxis={{ label: "Fail Findings", dataKey: "y" }}
               yAxis={{
-                label: "Prowler ThreatScore",
+                label: "Prawler ThreatScore",
                 dataKey: "x",
                 domain: [0, 100],
               }}
@@ -129,7 +129,7 @@ export function RiskPlotClient({
                   {selectedPoint.name}
                 </h4>
                 <p className="text-text-neutral-tertiary text-xs">
-                  Prowler ThreatScore: {selectedPoint.x}% | Fail Findings:{" "}
+                  Prawler ThreatScore: {selectedPoint.x}% | Fail Findings:{" "}
                   {selectedPoint.y}
                 </p>
               </div>

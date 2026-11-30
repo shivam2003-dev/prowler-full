@@ -16,6 +16,7 @@ import { DOCS_URLS } from "@/lib/external-urls";
 import { getSamplePreviewState } from "@/lib/sample-preview/get-sample-preview-state";
 import { getSampleComplianceTotals } from "@/lib/sample-preview/sample-compliance-requirements";
 import { SAMPLE_PREVIEW_PAGE } from "@/lib/sample-preview/sample-preview-events";
+import { isCloud } from "@/lib/shared/env";
 import { SearchParamsProps } from "@/types";
 
 import { OverviewBanner } from "./_overview/_components/overview-banner";
@@ -93,6 +94,8 @@ export default async function Home({
     );
   }
 
+  const showAgentsBanner = isCloud();
+
   return (
     <ContentLayout title="Overview" icon={<SquareChartGantt />}>
       <AppSidebarModeSync mode={APP_SIDEBAR_MODE.BROWSE} />
@@ -101,24 +104,27 @@ export default async function Home({
         providers={providersData?.data ?? []}
         groups={providerGroupsData?.data ?? []}
       />
-      {/* Agents banner shows everywhere; Lighthouse is Cloud-only, so on a
-          local server the agents banner is the only child and fills the row. */}
-      <div className="mb-6 flex flex-col gap-6 lg:flex-row">
-        {lighthouseBannerHref ? (
-          <div className="min-w-0 lg:flex-1">
-            <OverviewBanner
-              variant={OVERVIEW_BANNER_VARIANT.LIGHTHOUSE}
-              href={lighthouseBannerHref}
-            />
-          </div>
-        ) : null}
-        <div className="min-w-0 lg:flex-1">
-          <OverviewBanner
-            variant={OVERVIEW_BANNER_VARIANT.AGENTS}
-            href={DOCS_URLS.AI_AGENTS}
-          />
+      {/* The agents banner promotes Prowler Cloud, so it only shows there. */}
+      {(lighthouseBannerHref || showAgentsBanner) && (
+        <div className="mb-6 flex flex-col gap-6 lg:flex-row">
+          {lighthouseBannerHref ? (
+            <div className="min-w-0 lg:flex-1">
+              <OverviewBanner
+                variant={OVERVIEW_BANNER_VARIANT.LIGHTHOUSE}
+                href={lighthouseBannerHref}
+              />
+            </div>
+          ) : null}
+          {showAgentsBanner ? (
+            <div className="min-w-0 lg:flex-1">
+              <OverviewBanner
+                variant={OVERVIEW_BANNER_VARIANT.AGENTS}
+                href={DOCS_URLS.AI_AGENTS}
+              />
+            </div>
+          ) : null}
         </div>
-      </div>
+      )}
 
       {/* One row shared evenly by however many filters render, from tablet up. */}
       <div className="mb-6 flex flex-col gap-6 md:flex-row md:*:min-w-0 md:*:flex-1">

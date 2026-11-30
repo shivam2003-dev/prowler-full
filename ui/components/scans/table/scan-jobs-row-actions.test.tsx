@@ -46,6 +46,21 @@ vi.mock("@/lib/helper", () => ({
   downloadScanZip: downloadScanZipMock,
 }));
 
+vi.mock("@/components/scans/cancel-scan-dialog", () => ({
+  CancelScanDialog: ({
+    open,
+    scanLabel,
+  }: {
+    open: boolean;
+    scanLabel: string;
+  }) =>
+    open ? (
+      <div role="alertdialog" aria-label="Cancel scan">
+        Cancelling {scanLabel}
+      </div>
+    ) : null,
+}));
+
 vi.mock("@/components/scans/edit-alias-modal", () => ({
   EditAliasModal: ({
     open,
@@ -125,6 +140,53 @@ describe("ScanJobsRowActions", () => {
     vi.unstubAllEnvs();
     vi.clearAllMocks();
     useCloudUpgradeStore.getState().closeCloudUpgrade();
+  });
+
+  it.each(["executing", "available"] as const)(
+    "offers Cancel Scan for a scan that is %s",
+    async (state) => {
+      // Given
+      const user = userEvent.setup();
+      render(
+        <ScanJobsRowActions
+          scan={makeScan({ state, name: "Nightly" })}
+          tab="active"
+        />,
+      );
+
+      // When
+      await user.click(
+        screen.getByRole("button", { name: /open actions menu/i }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: /cancel scan/i }),
+      );
+
+      // Then
+      expect(
+        await screen.findByRole("alertdialog", { name: /cancel scan/i }),
+      ).toHaveTextContent("Cancelling Nightly");
+    },
+  );
+
+  it("does not offer Cancel Scan for a finished scan", async () => {
+    // Given
+    const user = userEvent.setup();
+    render(
+      <ScanJobsRowActions
+        scan={makeScan({ state: "completed" })}
+        tab="completed"
+      />,
+    );
+
+    // When
+    await user.click(
+      screen.getByRole("button", { name: /open actions menu/i }),
+    );
+
+    // Then
+    await screen.findByRole("menuitem", { name: /edit scan alias/i });
+    expect(screen.queryByRole("menuitem", { name: /cancel scan/i })).toBeNull();
   });
 
   it("opens the Edit modal seeded with the current scan name", async () => {
@@ -446,6 +508,8 @@ describe("ScanJobsRowActions", () => {
 
   it("opens the paid plan upgrade instead of downloading subscription-only reports", async () => {
     // Given
+    // Subscriptions exist only in Prowler Cloud; self-hosted locks by role.
+    vi.stubEnv("UI_CLOUD_ENABLED", "true");
     const user = userEvent.setup();
     render(
       <ScanJobsRowActions

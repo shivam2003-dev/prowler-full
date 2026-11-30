@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   ATTACK_PATH_QUERY_IDS,
@@ -41,8 +41,9 @@ const builtInQuery: AttackPathQuery = {
 };
 
 describe("QueryDescription", () => {
-  it("renders a Prowler Hub link for a built-in query", () => {
+  it("renders a Prowler Hub link for a built-in query in Cloud", () => {
     // Given
+    vi.stubEnv("UI_CLOUD_ENABLED", "true");
     render(<QueryDescription query={builtInQuery} />);
 
     // When

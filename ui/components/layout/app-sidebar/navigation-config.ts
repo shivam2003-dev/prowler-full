@@ -12,12 +12,14 @@ import {
   ShieldCheck,
   SquareChartGantt,
   Tag,
+  Ticket,
   Timer,
   Users,
   Warehouse,
 } from "lucide-react";
 
 import { LighthouseIcon } from "@/components/icons/Icons";
+import { IMPORT_FINDINGS_HREF } from "@/lib/scans-navigation";
 import { isCloud } from "@/lib/shared/env";
 import type { RolePermissionAttributes } from "@/types/users";
 
@@ -50,6 +52,8 @@ function hasRequiredPermission(
     permissions?.[item.requiredPermission] !== false
   );
 }
+
+const HELP_SECTION_LABEL = "HELP";
 
 export function filterNavigationByPermissions(
   sections: NavigationSection[],
@@ -131,6 +135,17 @@ export function getNavigationConfig({
           active: isRouteActive(pathname, "/realtime"),
           highlight: true,
         },
+        ...(!isCloudEnvironment
+          ? [
+              {
+                kind: NAVIGATION_ITEM_KIND.LINK,
+                href: "/jira-tracker",
+                label: "Jira Tracker",
+                icon: Ticket,
+                active: isRouteActive(pathname, "/jira-tracker"),
+              } as const,
+            ]
+          : []),
         {
           kind: NAVIGATION_ITEM_KIND.LINK,
           href: "/compliance",
@@ -215,13 +230,12 @@ export function getNavigationConfig({
               label: "Scans",
               active: isRouteActive(pathname, "/scans/config"),
             },
-            // Self-hosted keeps the entry the Cloud teaser used to occupy; the
-            // import itself lives on the Scans page.
+            // Opens the import dialog on the Scans page, where imports live.
             ...(!isCloudEnvironment
               ? [
                   {
                     kind: NAVIGATION_ITEM_KIND.LINK,
-                    href: "/scans",
+                    href: IMPORT_FINDINGS_HREF,
                     label: "CLI Import",
                     active: false,
                   } as const,
@@ -283,7 +297,7 @@ export function getNavigationConfig({
       ],
     },
     {
-      label: "HELP",
+      label: HELP_SECTION_LABEL,
       items: [
         {
           kind: NAVIGATION_ITEM_KIND.LINK,
@@ -324,5 +338,11 @@ export function getNavigationConfig({
     },
   ];
 
-  return filterNavigationByPermissions(sections, permissions);
+  // The Help links point at Prowler's own documentation, support and Hub.
+  // The self-hosted build is an internal tool, so they only show in Cloud.
+  const visibleSections = isCloudEnvironment
+    ? sections
+    : sections.filter((section) => section.label !== HELP_SECTION_LABEL);
+
+  return filterNavigationByPermissions(visibleSections, permissions);
 }

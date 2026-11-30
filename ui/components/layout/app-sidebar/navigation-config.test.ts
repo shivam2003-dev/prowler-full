@@ -44,7 +44,6 @@ describe("getNavigationConfig", () => {
       null,
       "SECURITY",
       "SETTINGS",
-      "HELP",
     ]);
     expect(sections[0]?.items.map((item) => item.label)).toEqual([
       "Overview",
@@ -53,6 +52,7 @@ describe("getNavigationConfig", () => {
     expect(sections[1]?.items.map((item) => item.label)).toEqual([
       "Exploitability issues",
       "Realtime",
+      "Jira Tracker",
       "Compliance",
       "Findings",
       "Attack Paths",
@@ -63,12 +63,7 @@ describe("getNavigationConfig", () => {
       "Configuration",
       "Organization",
     ]);
-    expect(sections[3]?.items.map((item) => item.label)).toEqual([
-      "Documentation",
-      "API Reference",
-      "Community Support",
-      "Prowler Hub",
-    ]);
+    expect(sections[3]).toBeUndefined();
   });
 
   it("models Local Server Cloud features as contextual upgrade actions", () => {
@@ -104,7 +99,7 @@ describe("getNavigationConfig", () => {
     expect(children.find((item) => item.label === "CLI Import")).toEqual(
       expect.objectContaining({
         kind: NAVIGATION_ITEM_KIND.LINK,
-        href: "/scans",
+        href: "/scans?import=open",
       }),
     );
   });
@@ -285,17 +280,17 @@ describe("getNavigationConfig", () => {
     expect(localItems.find((item) => item.label === "Billing")).toBeUndefined();
   });
 
-  it("keeps environment-specific API documentation destinations", () => {
+  it("hides the Help links outside Cloud and keeps the Cloud API reference", () => {
     // Given
     vi.stubEnv("UI_CLOUD_ENABLED", "false");
 
     // When
-    const localApiReference = getNavigationConfig({
+    const localLabels = getNavigationConfig({
       pathname: "/",
       apiDocsUrl: "https://local.example/api/v1/docs",
     })
       .flatMap((section) => section.items)
-      .find((item) => item.label === "API Reference");
+      .map((item) => item.label);
 
     vi.stubEnv("UI_CLOUD_ENABLED", "true");
     const cloudApiReference = getNavigationConfig({
@@ -306,9 +301,14 @@ describe("getNavigationConfig", () => {
       .find((item) => item.label === "API Reference");
 
     // Then
-    expect(localApiReference).toEqual(
-      expect.objectContaining({ href: "https://local.example/api/v1/docs" }),
-    );
+    for (const label of [
+      "Documentation",
+      "API Reference",
+      "Community Support",
+      "Prowler Hub",
+    ]) {
+      expect(localLabels).not.toContain(label);
+    }
     expect(cloudApiReference).toEqual(
       expect.objectContaining({ href: "https://api.prowler.com/api/v1/docs" }),
     );

@@ -19,7 +19,7 @@ interface CloudUpgradeContent {
 
 export const CLOUD_UPGRADE_SECONDARY_CTA = "View Plans & Pricing";
 export const CLOUD_UPGRADE_FOOTER_NOTE =
-  "Prowler Cloud opens in a new tab. Your Prowler Local Server remains unchanged.";
+  "Prowler Cloud opens in a new tab. Your Prawler Cloud Scan remains unchanged.";
 
 const CLOUD_SIGN_UP_URL = "https://cloud.prowler.com/sign-up";
 const LOCAL_SERVER_UTM_SOURCE = "prowler-local-server";

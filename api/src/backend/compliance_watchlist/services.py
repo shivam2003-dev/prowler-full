@@ -1,21 +1,65 @@
 """Compliance catalog and watchlist."""
 
+import threading
 from functools import lru_cache
 
 from api.compliance import get_prowler_provider_compliance
+from api.db_router import MainRouter
 from api.models import ComplianceWatchlistEntry, Provider, TenantComplianceSummary
 
 UNIVERSAL = "*"
 MAX_BULK = 50
 
 
+_CATALOG_LOCK = threading.Lock()
+
+
+@lru_cache(maxsize=32)
+def _parse_provider_compliance(provider_type: str) -> dict:
+    try:
+        return get_prowler_provider_compliance(provider_type)
+    except Exception:  # noqa: BLE001 - unknown provider type: nothing to offer
+        return {}
+
+
+def provider_compliance(provider_type: str) -> dict:
+    """compliance_id -> framework for one provider type, parsed once per process.
+
+    Parsing the catalog takes seconds and it only changes with the image, while
+    the compliance pages ask for every framework at once. The lock keeps those
+    simultaneous first requests from each parsing it. Callers must treat the
+    result as read-only.
+    """
+    with _CATALOG_LOCK:
+        return _parse_provider_compliance(provider_type)
+
+
+provider_compliance.cache_clear = _parse_provider_compliance.cache_clear
+
+
+def warm_provider_types_in_use() -> list[str]:
+    """Parse the catalog for every provider type any tenant has connected.
+
+    Called once per API worker at startup, off the request path, so the first
+    Compliance page after a restart does not wait on the parse. Only the types
+    in use are loaded, which keeps the memory cost small.
+    """
+    provider_types = sorted(
+        set(
+            Provider.all_objects.using(MainRouter.admin_db)
+            .values_list("provider", flat=True)
+            .distinct()
+        )
+    )
+    for provider_type in provider_types:
+        provider_compliance(provider_type)
+    return provider_types
+
+
 @lru_cache(maxsize=32)
 def _frameworks(provider_type: str) -> dict:
     """compliance_id -> descriptor (with the checks it maps) for one provider type."""
-    try:
-        loaded = get_prowler_provider_compliance(provider_type)
-    except Exception:  # noqa: BLE001 - unknown provider type: nothing to offer
-        return {}
+    loaded = provider_compliance(provider_type)
     frameworks = {}
     for compliance_id, framework in loaded.items():
         checks = set()

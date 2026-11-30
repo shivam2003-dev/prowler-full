@@ -12,6 +12,8 @@ import {
   TabsTrigger,
 } from "@/components/shadcn";
 import {
+  IMPORT_FINDINGS_SEARCH_PARAM,
+  IMPORT_FINDINGS_SEARCH_VALUE,
   LAUNCH_SCAN_SEARCH_PARAM,
   LAUNCH_SCAN_SEARCH_VALUE,
 } from "@/lib/scans-navigation";
@@ -81,6 +83,18 @@ export function ScansPageShell({
     return `${label} (${activeScanCount})`;
   };
 
+  const removeSearchParam = (name: string) => {
+    if (!searchParams.has(name)) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete(name);
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      query ? `${pathname}?${query}` : pathname,
+    );
+  };
+
   const handleLaunchOpenChange = (open: boolean) => {
     setLaunchScanModalOpen(open);
     if (open) return;
@@ -88,15 +102,7 @@ export function ScansPageShell({
     // Remove ?launchScan via History API (not router.replace) to avoid an RSC
     // refetch that reloads the page; revalidatePath in scanOnDemand already
     // refreshes the scans list when a scan is launched.
-    if (!searchParams.has(LAUNCH_SCAN_SEARCH_PARAM)) return;
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete(LAUNCH_SCAN_SEARCH_PARAM);
-    const query = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      query ? `${pathname}?${query}` : pathname,
-    );
+    removeSearchParam(LAUNCH_SCAN_SEARCH_PARAM);
   };
 
   return (
@@ -149,7 +155,15 @@ export function ScansPageShell({
             >
               Launch Scan
             </Button>
-            {hasManageIngestionsPermission && <ImportFindingsModal />}
+            {hasManageIngestionsPermission && (
+              <ImportFindingsModal
+                openRequested={
+                  searchParams.get(IMPORT_FINDINGS_SEARCH_PARAM) ===
+                  IMPORT_FINDINGS_SEARCH_VALUE
+                }
+                onClose={() => removeSearchParam(IMPORT_FINDINGS_SEARCH_PARAM)}
+              />
+            )}
             <MutedFindingsConfigButton />
           </div>
         </div>

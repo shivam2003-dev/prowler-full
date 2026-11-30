@@ -163,7 +163,7 @@ export function RealtimeAccountHeader({
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
-          <RealtimeShareStatus providerId={providerId} demo={demo} />
+          {!demo && <RealtimeShareStatus providerId={providerId} demo={demo} />}
           {!demo && (
             <Button variant="outline" asChild>
               <Link href={configurationHref(providerId)}>

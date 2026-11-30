@@ -1,5 +1,20 @@
 import "@testing-library/jest-dom/vitest";
 
+import { configure } from "@testing-library/react";
+import { vi } from "vitest";
+
+// findBy*/waitFor default to 1s, which is too tight when the whole suite runs
+// in parallel on a loaded machine.
+configure({ asyncUtilTimeout: 5_000 });
+
+// Report downloads are admin-only on self-hosted and read the session through
+// next-auth, which cannot load under jsdom. Suites run as an administrator by
+// default; the lock has its own test and any suite can override this mock.
+vi.mock("@/lib/report-download-access", () => ({
+  REPORT_DOWNLOAD_LOCKED_ERROR: "Only administrators can download reports.",
+  isReportDownloadLocked: async () => false,
+}));
+
 // An ambient UI_CLOUD_ENABLED in a developer's shell would silently flip
 // every test that relies on the OSS default — clear it.
 delete process.env.UI_CLOUD_ENABLED;

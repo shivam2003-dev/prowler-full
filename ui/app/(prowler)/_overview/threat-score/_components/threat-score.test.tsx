@@ -14,7 +14,7 @@ describe("ThreatScore", () => {
     // When
     rerender(<ThreatScore score={75} />);
     const loadedCard = screen
-      .getByText("Prowler ThreatScore")
+      .getByText("Prawler ThreatScore")
       .closest('[data-slot="card"]');
 
     // Then

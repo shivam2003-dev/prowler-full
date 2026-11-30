@@ -6,7 +6,7 @@ from api.models import (
     ProviderGroupMembership,
     Task,
 )
-from api.rbac.permissions import get_providers
+from api.rbac.permissions import REPORT_DOWNLOAD_PERMISSIONS, get_providers
 from api.v1.serializers import TaskSerializer
 from compliance_watchlist import cross_provider, services
 from compliance_watchlist import pdf as compliance_pdf
@@ -207,6 +207,12 @@ class CrossProviderComplianceViewSet(BaseRLSViewSet):
     resource_name = False
     filter_backends = []
     pagination_class = None
+
+    def set_required_permissions(self):
+        # Overviews are readable by every role; the PDF downloads are not.
+        self.required_permissions = (
+            REPORT_DOWNLOAD_PERMISSIONS if "pdf" in (self.action or "") else []
+        )
 
     def get_queryset(self):
         providers = Provider.objects.filter(tenant_id=self.request.tenant_id)

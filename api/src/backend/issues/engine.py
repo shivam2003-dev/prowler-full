@@ -2,7 +2,7 @@
 
 import uuid
 
-from api.models import Finding, Issue, Scan, StatusChoices
+from api.models import Finding, Issue, Scan, StateChoices, StatusChoices
 from issues.patterns import LEGS, MODELLED_CHECKS, PATTERNS, UNMODELLED
 
 VERDICT_RANK = {
@@ -152,3 +152,21 @@ def rebuild(tenant_id: str, scan: Scan) -> list[Issue]:
         id__in=[issue.id for issue in kept]
     ).delete()
     return kept
+
+
+def backfill(tenant_id: str) -> int:
+    """Rebuild issues from each provider's latest completed scan.
+
+    Issues are normally built right after a scan. This covers scans that
+    finished before the engine was deployed. Returns the number of scans used.
+    Must run inside the tenant's RLS transaction.
+    """
+    latest: dict = {}
+    scans = Scan.objects.filter(
+        tenant_id=tenant_id, state=StateChoices.COMPLETED
+    ).order_by("provider_id", "-completed_at", "-inserted_at")
+    for scan in scans:
+        latest.setdefault(scan.provider_id, scan)
+    for scan in latest.values():
+        rebuild(tenant_id, scan)
+    return len(latest)

@@ -9,7 +9,7 @@ describe("ProwlerBrand", () => {
     vi.unstubAllEnvs();
   });
 
-  it("should render the Local Server lockups outside Cloud", () => {
+  it("should render the Prawler Cloud Scan lockups outside Cloud", () => {
     // Given
     vi.stubEnv("UI_CLOUD_ENABLED", "false");
 
@@ -17,14 +17,14 @@ describe("ProwlerBrand", () => {
     render(<ProwlerBrand />);
 
     // Then
-    const logo = screen.getByRole("img", { name: "Prowler Local Server" });
+    const logo = screen.getByRole("img", { name: "Prawler Cloud Scan" });
     const sources = Array.from(logo.querySelectorAll("img"), (image) =>
       image.getAttribute("src"),
     );
 
     expect(sources).toEqual([
-      "/logos/prowler-local-server-light.svg",
-      "/logos/prowler-local-server-dark.svg",
+      "/logos/prawler-cloud-scan-light.svg",
+      "/logos/prawler-cloud-scan-dark.svg",
     ]);
   });
 

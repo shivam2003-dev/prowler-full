@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Ban,
   CalendarClock,
   Download,
   Eye,
@@ -14,6 +15,7 @@ import { useState } from "react";
 import { getSchedule } from "@/actions/schedules";
 import { getTask } from "@/actions/task";
 import { getScanErrorDetails } from "@/actions/task/task.adapter";
+import { CancelScanDialog } from "@/components/scans/cancel-scan-dialog";
 import { EditAliasModal } from "@/components/scans/edit-alias-modal";
 import {
   ScanErrorDetailsModal,
@@ -72,6 +74,7 @@ export function ScanJobsRowActions({
     SCAN_SCHEDULE_CAPABILITY.ADVANCED;
   const { toast } = useToast();
   const [editOpen, setEditOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleState, setScheduleState] = useState<EditScanScheduleState>({
     kind: EDIT_SCAN_SCHEDULE_STATE.LOADING,
@@ -85,6 +88,12 @@ export function ScanJobsRowActions({
   const isFailed = scanState === "failed";
   // Findings are stored check by check, so a running scan can already show some.
   const isExecuting = scanState === "executing";
+  // Queued ("available") and running scans can be stopped. A scan stuck in
+  // "executing" after its worker died is closed the same way.
+  const canCancel =
+    tab === SCAN_JOBS_TAB.ACTIVE &&
+    !scan.pendingSchedule &&
+    (isExecuting || scanState === "available");
   // Prowler Cloud partial scans re-check a few resources: they compute no
   // compliance and write no report files, so neither entry applies.
   const isPartial = scan.attributes.is_partial === true;
@@ -247,8 +256,27 @@ export function ScanJobsRowActions({
             onSelect={() => void openErrorDetails()}
           />
         )}
-        {/* TODO: Restore Cancel Scan once the backend exposes a public scan cancellation endpoint. */}
+        {canCancel && (
+          <ActionDropdownItem
+            icon={<Ban />}
+            label="Cancel Scan"
+            destructive
+            onSelect={() => setCancelOpen(true)}
+          />
+        )}
       </ActionDropdown>
+
+      <CancelScanDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        scanId={scan.id}
+        scanLabel={
+          scan.attributes.name ||
+          scan.providerInfo?.alias ||
+          scan.providerInfo?.uid ||
+          "This scan"
+        }
+      />
 
       <EditAliasModal
         open={editOpen}

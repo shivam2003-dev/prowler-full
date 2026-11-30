@@ -281,6 +281,45 @@ describe("ScansPageShell", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens the import dialog when the sidebar's CLI Import link is followed", async () => {
+    // Given
+    vi.stubEnv("UI_CLOUD_ENABLED", "false");
+    searchParamsValue.current = "import=open";
+
+    // When
+    render(
+      <ScansPageShell
+        providers={providers}
+        hasManageScansPermission
+        hasManageIngestionsPermission
+      >
+        <div>Scans table</div>
+      </ScansPageShell>,
+    );
+
+    // Then
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("keeps the import dialog closed without the link", () => {
+    // Given
+    vi.stubEnv("UI_CLOUD_ENABLED", "false");
+
+    // When
+    render(
+      <ScansPageShell
+        providers={providers}
+        hasManageScansPermission
+        hasManageIngestionsPermission
+      >
+        <div>Scans table</div>
+      </ScansPageShell>,
+    );
+
+    // Then
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("shows the CLI import banner in Cloud", () => {
     vi.stubEnv("UI_CLOUD_ENABLED", "true");
 
@@ -291,7 +330,7 @@ describe("ScansPageShell", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /import findings from prowler cli/i,
+      /import findings from the cli/i,
     );
     expect(screen.getByRole("link", { name: /learn more/i })).toHaveAttribute(
       "href",

@@ -108,3 +108,50 @@ def test_cross_account_merges_accounts_of_one_type(
     assert requirement["accounts"] == {str(first.id): "FAIL", str(second.id): "PASS"}
     assert requirement["status"] == "FAIL"
     assert isinstance(requirement["attributes"], list)
+
+
+@pytest.mark.django_db
+def test_overview_loads_the_catalog_once_per_provider_type(
+    authenticated_client, aws_provider
+):
+    """The catalog takes seconds to parse; a page asks for every framework at once."""
+    from unittest.mock import patch
+
+    from compliance_watchlist import services
+
+    services.provider_compliance.cache_clear()
+    with patch(
+        "compliance_watchlist.services.get_prowler_provider_compliance",
+        wraps=services.get_prowler_provider_compliance,
+    ) as loader:
+        for _ in range(3):
+            response = authenticated_client.get(
+                "/api/v1/cross-provider-compliance-overviews",
+                {"filter[compliance_id]": FRAMEWORK},
+            )
+            assert response.status_code == 200, response.json()
+
+    assert loader.call_count == 1
+
+
+@pytest.mark.django_db
+def test_warm_up_parses_the_catalog_for_provider_types_in_use(
+    aws_provider, azure_provider
+):
+    """After a restart the first Compliance page must not wait on the parse."""
+    from unittest.mock import patch
+
+    from compliance_watchlist import services
+
+    services.provider_compliance.cache_clear()
+    with patch(
+        "compliance_watchlist.services.get_prowler_provider_compliance",
+        return_value={"some_framework": object()},
+    ) as loader:
+        warmed = services.warm_provider_types_in_use()
+        services.provider_compliance("aws")
+        services.provider_compliance("azure")
+
+    assert warmed == ["aws", "azure"]
+    assert sorted(call.args[0] for call in loader.call_args_list) == ["aws", "azure"]
+    services.provider_compliance.cache_clear()

@@ -17,6 +17,7 @@ from celery.utils.log import get_task_logger
 from config.django.base import DJANGO_FINDINGS_BATCH_SIZE
 from django.conf import settings
 from django.db import OperationalError
+from jira_tracker import services as jira_tracker
 from prowler.lib.outputs.asff.asff import ASFF
 from prowler.lib.outputs.compliance.generic.generic import GenericCompliance
 from prowler.lib.outputs.csv.csv import CSV
@@ -619,6 +620,69 @@ def _grouped_resource_row(finding_instance) -> dict:
     }
 
 
+def _track_jira_ticket(
+    tenant_id: str,
+    integration_id: str,
+    result,
+    findings: list,
+    kwargs: dict,
+    *,
+    project_key: str,
+    issue_type: str,
+    dispatch_mode: str,
+    created_by_id: str | None,
+) -> None:
+    """Remember the created issue so the Jira tracker can follow its status.
+
+    The issue already exists in Jira at this point: a failure to store it must
+    not turn a successful send into a reported failure.
+    """
+    issue_key = getattr(result, "issue_key", None)
+    issue_id = getattr(result, "issue_id", None)
+    if not issue_key or not issue_id:
+        return
+    try:
+        jira_tracker.record_ticket(
+            tenant_id,
+            integration_id,
+            issue_id=issue_id,
+            issue_key=issue_key,
+            issue_url=getattr(result, "issue_url", "") or "",
+            project_key=project_key,
+            issue_type=issue_type,
+            dispatch_mode=dispatch_mode,
+            check_id=kwargs.get("check_id", ""),
+            title=kwargs.get("check_title", ""),
+            severity=kwargs.get("severity", ""),
+            finding_uids=[finding.uid for finding in findings],
+            created_by_id=created_by_id,
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("Could not record Jira issue %s for tracking", issue_key)
+
+
+# Jira rejects oversized issue bodies, and a check can fail on hundreds of
+# resources. The issue lists the first rows and says how many were left out;
+# the affected-resources count in the issue is always the full number.
+GROUPED_ISSUE_MAX_ROWS = 100
+
+
+def _grouped_resource_rows(findings: list) -> list[dict]:
+    rows = [_grouped_resource_row(f) for f in findings[:GROUPED_ISSUE_MAX_ROWS]]
+    hidden = len(findings) - len(rows)
+    if hidden > 0:
+        rows.append(
+            {
+                **dict.fromkeys(rows[0], ""),
+                "resource_name": (
+                    f"... and {hidden} more. Open the check in Prawler Cloud "
+                    "Scan for the full list."
+                ),
+            }
+        )
+    return rows
+
+
 def send_findings_to_jira(
     tenant_id: str,
     integration_id: str,
@@ -626,6 +690,7 @@ def send_findings_to_jira(
     issue_type: str,
     finding_ids: list[str],
     dispatch_mode: str = "individual",
+    created_by_id: str | None = None,
 ):
     """Create Jira issues for findings.
 
@@ -667,9 +732,7 @@ def send_findings_to_jira(
                 continue
             kwargs = _jira_finding_kwargs(tenant_id, findings[0])
             if dispatch_mode == "grouped":
-                kwargs["grouped_resources"] = [
-                    _grouped_resource_row(f) for f in findings
-                ]
+                kwargs["grouped_resources"] = _grouped_resource_rows(findings)
                 kwargs["affected_failing_resources"] = sum(
                     1 for f in findings if f.status == "FAIL"
                 )
@@ -694,6 +757,17 @@ def send_findings_to_jira(
 
             if result:
                 num_tickets_created += 1
+                _track_jira_ticket(
+                    tenant_id,
+                    integration_id,
+                    result,
+                    findings,
+                    kwargs,
+                    project_key=project_key,
+                    issue_type=issue_type,
+                    dispatch_mode=dispatch_mode,
+                    created_by_id=created_by_id,
+                )
                 logger.info(
                     f"{noun.capitalize()} %s sent to Jira as %s",
                     label,

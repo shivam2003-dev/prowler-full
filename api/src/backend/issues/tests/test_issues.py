@@ -213,3 +213,31 @@ class TestIssuesApi:
         )
 
         assert response.status_code == 403
+
+
+@pytest.mark.django_db
+class TestIssueBackfill:
+    """Scans finished before the issue engine existed never had their issues built."""
+
+    def test_backfill_builds_issues_from_each_providers_latest_completed_scan(
+        self, tenants_fixture, scan_with_paths
+    ):
+        tenant_id = str(tenants_fixture[0].id)
+        assert Issue.objects.filter(tenant_id=tenant_id).count() == 0
+
+        rebuilt = engine.backfill(tenant_id)
+
+        assert rebuilt == 1
+        assert Issue.objects.filter(
+            tenant_id=tenant_id, provider_id=scan_with_paths.provider_id
+        ).exists()
+
+    def test_backfill_ignores_scans_that_did_not_complete(
+        self, tenants_fixture, aws_provider
+    ):
+        tenant_id = str(tenants_fixture[0].id)
+        Scan.objects.create(
+            tenant_id=tenant_id, provider=aws_provider, trigger="manual", state="failed"
+        )
+
+        assert engine.backfill(tenant_id) == 0

@@ -1,7 +1,7 @@
 """Cross-provider compliance: one universal framework, every provider's latest scan."""
 
-from api.compliance import get_prowler_provider_compliance
 from api.models import ComplianceRequirementOverview, Scan, StateChoices
+from compliance_watchlist.services import provider_compliance
 
 STATUS_RANK = {"FAIL": 3, "MANUAL": 2, "PASS": 1}
 
@@ -15,11 +15,7 @@ def _framework(compliance_id: str, provider_types):
     """The universal framework and, per provider type, its requirement checks."""
     framework, checks_by_type = None, {}
     for provider_type in provider_types:
-        try:
-            loaded = get_prowler_provider_compliance(provider_type)
-        except Exception:  # noqa: BLE001
-            continue
-        found = loaded.get(compliance_id)
+        found = provider_compliance(provider_type).get(compliance_id)
         if found is None:
             continue
         framework = framework or found

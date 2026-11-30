@@ -313,7 +313,7 @@ describe("CloudUpgradeModal", () => {
     );
     expect(pricingLink).toHaveAttribute("target", "_blank");
     expect(
-      screen.queryByText(/Your Prowler Local Server remains unchanged/),
+      screen.queryByText(/Your Prawler Cloud Scan remains unchanged/),
     ).not.toBeInTheDocument();
   });
 

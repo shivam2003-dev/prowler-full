@@ -3623,6 +3623,80 @@ class Issue(RowLevelSecurityProtectedModel):
         resource_name = "issues"
 
 
+class JiraTicket(RowLevelSecurityProtectedModel):
+    """A Jira issue this tenant created from findings, and its last known state.
+
+    Written when a dispatch succeeds; the status fields are refreshed from Jira
+    by the sync task. `status_category` is Jira's own grouping of workflow
+    states, so every project's custom statuses fall into the same three buckets.
+    """
+
+    class StatusCategory(models.TextChoices):
+        TODO = "todo", _("To do")
+        IN_PROGRESS = "in_progress", _("In progress")
+        DONE = "done", _("Done")
+        UNKNOWN = "unknown", _("Unknown")
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    inserted_at = models.DateTimeField(auto_now_add=True, editable=False)
+    updated_at = models.DateTimeField(auto_now=True, editable=False)
+
+    integration = models.ForeignKey(
+        Integration, on_delete=models.CASCADE, related_name="jira_tickets"
+    )
+    issue_id = models.CharField(max_length=64)
+    issue_key = models.CharField(max_length=64)
+    issue_url = models.URLField(max_length=500)
+    project_key = models.CharField(max_length=64)
+    issue_type = models.CharField(max_length=64)
+    dispatch_mode = models.CharField(max_length=16, default="individual")
+
+    # What the ticket is about. A grouped ticket covers one check.
+    check_id = models.CharField(max_length=255, blank=True, default="")
+    title = models.CharField(max_length=500, blank=True, default="")
+    severity = models.CharField(max_length=16, blank=True, default="")
+    findings_count = models.PositiveIntegerField(default=1)
+    finding_uids = ArrayField(models.CharField(max_length=300), default=list)
+
+    status = models.CharField(max_length=128, blank=True, default="")
+    status_category = models.CharField(
+        max_length=16,
+        choices=StatusCategory.choices,
+        default=StatusCategory.TODO,
+    )
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    sync_error = models.CharField(max_length=255, blank=True, default="")
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+
+    class Meta(RowLevelSecurityProtectedModel.Meta):
+        db_table = "jira_tickets"
+        constraints = [
+            RowLevelSecurityConstraint(
+                field="tenant_id",
+                name="rls_on_%(class)s",
+                statements=["SELECT", "INSERT", "UPDATE", "DELETE"],
+            ),
+            models.UniqueConstraint(
+                fields=("tenant_id", "integration_id", "issue_id"),
+                name="unique_jira_ticket_per_integration",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tenant_id", "status_category"],
+                name="jira_tickets_tenant_cat_idx",
+            ),
+            models.Index(
+                fields=["tenant_id", "check_id"], name="jira_tickets_tenant_check_idx"
+            ),
+        ]
+
+    class JSONAPIMeta:
+        resource_name = "jira-tickets"
+
+
 class IssueTriageNote(RowLevelSecurityProtectedModel):
     id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
     inserted_at = models.DateTimeField(auto_now_add=True, editable=False)

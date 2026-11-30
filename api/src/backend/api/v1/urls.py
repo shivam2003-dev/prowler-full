@@ -61,6 +61,7 @@ from django.views.decorators.http import require_POST
 from drf_spectacular.views import SpectacularRedocView
 from ingestions.views import IngestionViewSet
 from issues.views import IssueViewSet
+from jira_tracker.views import JiraTrackerViewSet
 from lighthouse.views import (
     LighthouseAIConfigurationViewSet,
     LighthouseSessionEventStreamView,
@@ -289,6 +290,26 @@ urlpatterns = [
             }
         ),
         name="schedule-advanced-detail",
+    ),
+    path(
+        "jira-tickets",
+        JiraTrackerViewSet.as_view({"get": "list_tickets"}),
+        name="jira-ticket-list",
+    ),
+    path(
+        "jira-tickets/overview",
+        JiraTrackerViewSet.as_view({"get": "overview"}),
+        name="jira-ticket-overview",
+    ),
+    path(
+        "jira-tickets/recommendations",
+        JiraTrackerViewSet.as_view({"get": "recommendations"}),
+        name="jira-ticket-recommendations",
+    ),
+    path(
+        "jira-tickets/sync",
+        JiraTrackerViewSet.as_view({"post": "sync"}),
+        name="jira-ticket-sync",
     ),
     path("issues", IssueViewSet.as_view({"get": "list_issues"}), name="issue-list"),
     path(

@@ -125,6 +125,26 @@ export async function RealtimeDashboard({
 
   const policy = policyResult.data;
   const demo = isRealtimeDemo(policy);
+  // An account without a policy has nothing of its own to show yet. It gets a
+  // setup prompt, never sample data: this dashboard only reports real activity.
+  if (demo) {
+    return (
+      <div className="flex flex-col gap-6">
+        <RealtimeDemoBanner providerId={providerId} />
+        <RealtimeAccountHeader
+          providers={providers}
+          providerId={providerId}
+          tab={tab}
+          policy={policy}
+          overview={null}
+          frameworkNames={[]}
+          canManage={canManage}
+          demo
+        />
+      </div>
+    );
+  }
+
   const [overviewResult, frameworksResult] = await Promise.all([
     getOverview(providerId, demo),
     policy?.frameworks.length ? getRealtimeFrameworks() : Promise.resolve(null),
@@ -144,7 +164,6 @@ export async function RealtimeDashboard({
 
   return (
     <div className="flex flex-col gap-6">
-      {demo && <RealtimeDemoBanner providerId={providerId} />}
       <RealtimeAccountHeader
         providers={providers}
         providerId={providerId}

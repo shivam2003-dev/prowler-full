@@ -41,6 +41,7 @@ from django_celery_beat.models import PeriodicTask
 from django_celery_results.models import TaskResult
 from ingestions import services as ingestion_services
 from issues import engine as issue_engine
+from jira_tracker import services as jira_tracker_services
 from lighthouse import agent as lighthouse_agent
 from lighthouse import llm as lighthouse_llm
 from prowler.lib.check.compliance_models import Compliance
@@ -1476,6 +1477,13 @@ def rebuild_issues_task(tenant_id: str, scan_id: str):
         return {"issues": len(issue_engine.rebuild(tenant_id, scan))}
 
 
+@shared_task(name="issues-backfill", queue="backfill")
+def backfill_issues_task(tenant_id: str):
+    """Build issues from each provider's latest completed scan (pre-engine scans)."""
+    with rls_transaction(tenant_id):
+        return {"scans": issue_engine.backfill(tenant_id)}
+
+
 @shared_task(name="triage-apply-scan", queue="overview")
 @handle_provider_deletion
 def apply_scan_to_triage_task(tenant_id: str, scan_id: str):
@@ -1650,10 +1658,24 @@ def jira_integration_task(
     issue_type: str,
     finding_ids: list[str],
     dispatch_mode: str = "individual",
+    created_by_id: str | None = None,
 ):
     return send_findings_to_jira(
-        tenant_id, integration_id, project_key, issue_type, finding_ids, dispatch_mode
+        tenant_id,
+        integration_id,
+        project_key,
+        issue_type,
+        finding_ids,
+        dispatch_mode,
+        created_by_id,
     )
+
+
+@shared_task(base=RLSTask, name="jira-tickets-sync", queue="integrations")
+def sync_jira_tickets_task(tenant_id: str):
+    """Refresh the status of every tracked Jira ticket from Jira."""
+    with rls_transaction(tenant_id):
+        return {"checked": jira_tracker_services.sync(tenant_id)}
 
 
 @shared_task(

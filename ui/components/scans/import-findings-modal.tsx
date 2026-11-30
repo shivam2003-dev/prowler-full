@@ -109,12 +109,30 @@ const responseError = async (
   return fallback;
 };
 
-export function ImportFindingsModal() {
+interface ImportFindingsModalProps {
+  /** The URL asks for the dialog (the sidebar's CLI Import link). */
+  openRequested?: boolean;
+  /** Called when the dialog closes, so the caller can drop the deep link. */
+  onClose?: () => void;
+}
+
+export function ImportFindingsModal({
+  openRequested = false,
+  onClose,
+}: ImportFindingsModalProps = {}) {
   const router = useRouter();
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openRequested);
+  // Opens again when the link is used while already on the page. Adjusting
+  // state during render avoids an effect and never closes an open dialog.
+  const [seenRequest, setSeenRequest] = useState(openRequested);
+  if (openRequested !== seenRequest) {
+    setSeenRequest(openRequested);
+    if (openRequested) setOpen(true);
+  }
   const [state, setState] = useState<ImportState>({ type: IMPORT_STATE.IDLE });
   const polling = useIngestionPolling({
+    initiallyVisible: openRequested,
     onCompleted: (ingestion, completedWhileHidden) => {
       router.refresh();
       if (completedWhileHidden) {
@@ -179,6 +197,7 @@ export function ImportFindingsModal() {
       setState({ type: IMPORT_STATE.IDLE });
     }
     setOpen(nextOpen);
+    if (!nextOpen) onClose?.();
   };
 
   const upload = async (file: File) => {

@@ -200,6 +200,8 @@ describe("CrossProviderPdfButton", () => {
     "opens the paid plan upgrade instead of %s for subscription-only tenants",
     async (label) => {
       // Given
+      // Subscriptions exist only in Prowler Cloud; self-hosted locks by role.
+      vi.stubEnv("UI_CLOUD_ENABLED", "true");
       const user = userEvent.setup();
       render(
         <CrossProviderPdfButton
