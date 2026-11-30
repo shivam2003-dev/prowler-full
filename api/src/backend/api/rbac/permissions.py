@@ -17,6 +17,23 @@ class Permissions(Enum):
     UNLIMITED_VISIBILITY = "unlimited_visibility"
 
 
+# Report downloads (scan output archive, compliance CSV/OCSF/PDF, aggregated
+# compliance PDFs) are for account administrators only. Everything those
+# reports contain stays readable in the app for the other roles.
+REPORT_DOWNLOAD_PERMISSIONS = [Permissions.MANAGE_ACCOUNT]
+SCAN_REPORT_DOWNLOAD_ACTIONS = frozenset(
+    {
+        "report",
+        "compliance",
+        "compliance_ocsf",
+        "cis",
+        "threatscore",
+        "ens",
+        "nis2",
+        "csa",
+    }
+)
+
 # Revoking a task needs the permission of the operation that queued it.
 # None and unmapped names are not revocable; a revoked provider deletion
 # would leave the provider soft-deleted with nothing re-queuing the cleanup.
@@ -27,6 +44,7 @@ TASK_REVOKE_PERMISSIONS: dict[str, list[Permissions] | None] = {
     "integration-s3": [Permissions.MANAGE_INTEGRATIONS],
     "integration-security-hub": [Permissions.MANAGE_INTEGRATIONS],
     "integration-jira": [Permissions.MANAGE_INTEGRATIONS],
+    "jira-tickets-sync": [Permissions.MANAGE_INTEGRATIONS],
     "scan-perform": [Permissions.MANAGE_SCANS],
     "scan-perform-scheduled": [Permissions.MANAGE_SCANS],
     "scan-compliance-overviews": [Permissions.MANAGE_SCANS],
@@ -38,6 +56,11 @@ TASK_REVOKE_PERMISSIONS: dict[str, list[Permissions] | None] = {
     "lighthouse-connection-check": [],
     "lighthouse-provider-connection-check": [],
     "lighthouse-provider-models-refresh": [],
+    "lighthouse-ai-chat": [],
+    "lighthouse-ai-connection-check": [],
+    "realtime-poll-feed": [Permissions.MANAGE_SCANS],
+    "ingestion-process": [Permissions.MANAGE_SCANS],
+    "compliance-aggregated-pdf": [],
 }
 
 

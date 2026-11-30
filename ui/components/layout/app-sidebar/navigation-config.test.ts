@@ -1,7 +1,6 @@
 import { Radar } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CLOUD_UPGRADE_FEATURE } from "@/types/cloud-upgrade";
 import type { RolePermissionAttributes } from "@/types/users";
 
 import {
@@ -45,14 +44,15 @@ describe("getNavigationConfig", () => {
       null,
       "SECURITY",
       "SETTINGS",
-      "HELP",
     ]);
     expect(sections[0]?.items.map((item) => item.label)).toEqual([
       "Overview",
       "Lighthouse AI",
     ]);
     expect(sections[1]?.items.map((item) => item.label)).toEqual([
+      "Exploitability issues",
       "Realtime",
+      "Jira Tracker",
       "Compliance",
       "Findings",
       "Attack Paths",
@@ -63,12 +63,7 @@ describe("getNavigationConfig", () => {
       "Configuration",
       "Organization",
     ]);
-    expect(sections[3]?.items.map((item) => item.label)).toEqual([
-      "Documentation",
-      "API Reference",
-      "Community Support",
-      "Prowler Hub",
-    ]);
+    expect(sections[3]).toBeUndefined();
   });
 
   it("models Local Server Cloud features as contextual upgrade actions", () => {
@@ -88,27 +83,28 @@ describe("getNavigationConfig", () => {
       "Integrations",
       "Lighthouse AI",
     ]);
+    // Alerts ships in the self-hosted API, so it is a plain link everywhere.
     expect(children.find((item) => item.label === "Alerts")).toEqual(
       expect.objectContaining({
-        kind: NAVIGATION_ITEM_KIND.CLOUD_UPGRADE,
-        cloudUpgradeFeature: CLOUD_UPGRADE_FEATURE.ALERTS,
+        kind: NAVIGATION_ITEM_KIND.LINK,
+        href: "/alerts",
       }),
     );
     expect(children.find((item) => item.label === "Scans")).toEqual(
       expect.objectContaining({
-        kind: NAVIGATION_ITEM_KIND.CLOUD_UPGRADE,
-        cloudUpgradeFeature: CLOUD_UPGRADE_FEATURE.SCAN_CONFIGURATION,
+        kind: NAVIGATION_ITEM_KIND.LINK,
+        href: "/scans/config",
       }),
     );
     expect(children.find((item) => item.label === "CLI Import")).toEqual(
       expect.objectContaining({
-        kind: NAVIGATION_ITEM_KIND.CLOUD_UPGRADE,
-        cloudUpgradeFeature: CLOUD_UPGRADE_FEATURE.CLI_IMPORT,
+        kind: NAVIGATION_ITEM_KIND.LINK,
+        href: "/scans?import=open",
       }),
     );
   });
 
-  it("never shows Issues in Local Server", () => {
+  it("shows Issues in Local Server", () => {
     // Given
     vi.stubEnv("UI_CLOUD_ENABLED", "false");
 
@@ -121,10 +117,10 @@ describe("getNavigationConfig", () => {
       .map((item) => item.label);
 
     // Then
-    expect(labels).not.toContain("Exploitability issues");
+    expect(labels).toContain("Exploitability issues");
   });
 
-  it("links Realtime in Cloud and offers it as a Cloud upgrade in Local Server", () => {
+  it("links Realtime in Cloud and in Local Server", () => {
     // Given
     const realtime = () =>
       getNavigationConfig({ pathname: "/realtime" })
@@ -141,12 +137,13 @@ describe("getNavigationConfig", () => {
     );
 
     vi.stubEnv("UI_CLOUD_ENABLED", "false");
-    expect(realtime()).toEqual({
-      kind: NAVIGATION_ITEM_KIND.CLOUD_UPGRADE,
-      label: "Realtime",
-      icon: Radar,
-      cloudUpgradeFeature: CLOUD_UPGRADE_FEATURE.REALTIME,
-    });
+    expect(realtime()).toEqual(
+      expect.objectContaining({
+        kind: NAVIGATION_ITEM_KIND.LINK,
+        href: "/realtime",
+        icon: Radar,
+      }),
+    );
   });
 
   it("has one Realtime entry, active on the dashboard and its configuration", () => {
@@ -283,17 +280,17 @@ describe("getNavigationConfig", () => {
     expect(localItems.find((item) => item.label === "Billing")).toBeUndefined();
   });
 
-  it("keeps environment-specific API documentation destinations", () => {
+  it("hides the Help links outside Cloud and keeps the Cloud API reference", () => {
     // Given
     vi.stubEnv("UI_CLOUD_ENABLED", "false");
 
     // When
-    const localApiReference = getNavigationConfig({
+    const localLabels = getNavigationConfig({
       pathname: "/",
       apiDocsUrl: "https://local.example/api/v1/docs",
     })
       .flatMap((section) => section.items)
-      .find((item) => item.label === "API Reference");
+      .map((item) => item.label);
 
     vi.stubEnv("UI_CLOUD_ENABLED", "true");
     const cloudApiReference = getNavigationConfig({
@@ -304,9 +301,14 @@ describe("getNavigationConfig", () => {
       .find((item) => item.label === "API Reference");
 
     // Then
-    expect(localApiReference).toEqual(
-      expect.objectContaining({ href: "https://local.example/api/v1/docs" }),
-    );
+    for (const label of [
+      "Documentation",
+      "API Reference",
+      "Community Support",
+      "Prowler Hub",
+    ]) {
+      expect(localLabels).not.toContain(label);
+    }
     expect(cloudApiReference).toEqual(
       expect.objectContaining({ href: "https://api.prowler.com/api/v1/docs" }),
     );

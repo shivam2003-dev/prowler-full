@@ -70,6 +70,10 @@ export default defineConfig(() => {
           test: {
             name: "unit",
             environment: "jsdom",
+            // The suite runs ~540 files in parallel; on a busy machine (local
+            // act runs, small CI runners) the 5s default cuts off multi-step
+            // form tests that pass when run alone.
+            testTimeout: 20_000,
             setupFiles: ["./vitest.setup.ts"],
             include: ["**/*.test.{ts,tsx}"],
             exclude: [
@@ -86,6 +90,10 @@ export default defineConfig(() => {
           plugins: [react({ babel: reactCompilerBabel })],
           test: {
             name: "integration",
+            // Local act runs share the machine with everything else, and a
+            // few browser tests are timing-sensitive there. Retry only then;
+            // GitHub CI stays strict.
+            retry: process.env.ACT ? 2 : 0,
             setupFiles: ["./vitest.integration.setup.ts"],
             include: ["**/*.integration.test.{ts,tsx}"],
             exclude: [".claude/**", "node_modules", ".next", "tests/**/*"],

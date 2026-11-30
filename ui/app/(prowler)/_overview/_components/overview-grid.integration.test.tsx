@@ -7,12 +7,12 @@ import { OverviewSamplePreview } from "../sample-preview/overview-sample-preview
 
 // Card titles of the top row, in DOM order.
 const CLOUD_CARDS = [
-  "Prowler ThreatScore",
+  "Prawler ThreatScore",
   "Exploitability",
   "Check Findings",
   "Risk Severity",
 ];
-const OSS_CARDS = ["Prowler ThreatScore", "Check Findings", "Risk Severity"];
+const OSS_CARDS = ["Prawler ThreatScore", "Check Findings", "Risk Severity"];
 const ATTACK_SURFACE_ITEMS = 4;
 
 // Cards that start on the same line, left to right.
@@ -107,7 +107,7 @@ describe("OverviewGrid top row", () => {
     await renderAt(1160, true);
 
     // When - Act
-    const threatScore = cardRect("Prowler ThreatScore");
+    const threatScore = cardRect("Prawler ThreatScore");
     const exploitability = cardRect("Exploitability");
 
     // Then - Assert

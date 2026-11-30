@@ -60,7 +60,7 @@ export const LIGHTHOUSE_PAGE_DEFINITION_INPUTS = [
       {
         label: "Improve my ThreatScore",
         prompt:
-          "According to the Prowler ThreatScore, what do I need to improve first based on its trend and weakest section, and why?",
+          "According to the Prawler ThreatScore, what do I need to improve first based on its trend and weakest section, and why?",
       },
       {
         label: "Plan today's security work",

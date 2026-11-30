@@ -1725,6 +1725,23 @@ class IntegrationJiraFindingsFilter(FilterSet):
     # To be expanded as needed
     finding_id = UUIDFilter(field_name="id", lookup_expr="exact")
     finding_id__in = UUIDInFilter(field_name="id", lookup_expr="in")
+    # A finding group is one check. Sending it to Jira means its open findings:
+    # failing, not muted, in each provider's latest scan. That is what the
+    # Findings page counts for the group.
+    check_id = CharFilter(method="filter_check_ids")
+    check_id__in = CharInFilter(method="filter_check_ids")
+
+    def filter_check_ids(self, queryset, name, value):
+        check_ids = [value] if isinstance(value, str) else list(value)
+        latest_scan_ids = Scan.all_objects.filter(
+            tenant_id=self.request.tenant_id
+        ).latest_ids_per_provider()
+        return queryset.filter(
+            check_id__in=check_ids,
+            scan_id__in=latest_scan_ids,
+            status=StatusChoices.FAIL,
+            muted=False,
+        )
 
     class Meta:
         model = Finding
@@ -1909,6 +1926,12 @@ class ResourceGroupOverviewFilter(FilterSet):
 
 class ComplianceWatchlistFilter(BaseProviderFilter):
     """Filter for compliance watchlist overview by provider."""
+
+    # Applied by the view to the aggregated rows; declared so it validates.
+    in_watchlist = BooleanFilter(method="_keep_all")
+
+    def _keep_all(self, queryset, name, value):
+        return queryset
 
     class Meta(BaseProviderFilter.Meta):
         model = ProviderComplianceScore

@@ -2,6 +2,7 @@ import { Info } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/shadcn";
 import { getAttackPathHubUrl } from "@/lib/external-urls";
+import { isCloud } from "@/lib/shared/env";
 import {
   ATTACK_PATH_QUERY_IDS,
   type AttackPathQuery,
@@ -35,7 +36,7 @@ export const QueryDescription = ({ query }: QueryDescriptionProps) => {
       <AlertDescription className="w-full gap-2">
         <p className="whitespace-pre-line">{query.attributes.description}</p>
 
-        {hubUrl && (
+        {hubUrl && isCloud() && (
           <p className="text-xs">
             <a
               href={hubUrl}

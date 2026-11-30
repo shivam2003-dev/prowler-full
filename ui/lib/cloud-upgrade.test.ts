@@ -45,10 +45,10 @@ describe("cloud upgrade content", () => {
     ]);
   });
 
-  it("should explain that Prowler Local Server remains unchanged", () => {
+  it("should explain that Prawler Cloud Scan remains unchanged", () => {
     // Given / When / Then
     expect(CLOUD_UPGRADE_FOOTER_NOTE).toBe(
-      "Prowler Cloud opens in a new tab. Your Prowler Local Server remains unchanged.",
+      "Prowler Cloud opens in a new tab. Your Prawler Cloud Scan remains unchanged.",
     );
   });
 });

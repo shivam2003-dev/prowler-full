@@ -79,6 +79,19 @@ def when_ready(_):
 
 def _warm_compliance_caches_in_background():
     """Warm compliance caches off the request path and log the outcome."""
+    # First the catalog of the provider types in use: the cross-provider
+    # compliance pages time out if they have to parse it during a request.
+    try:
+        from compliance_watchlist.services import warm_provider_types_in_use
+
+        gunicorn_logger.info(
+            "Compliance catalog warmed for provider types: %s",
+            warm_provider_types_in_use(),
+        )
+    except Exception:  # noqa: BLE001 - warm-up must never stop a worker
+        gunicorn_logger.warning(
+            "Compliance catalog warm-up failed; loading lazily", exc_info=True
+        )
     failed = warm_compliance_caches()
     if failed:
         gunicorn_logger.warning("Compliance caches warmed (skipped: %s)", failed)

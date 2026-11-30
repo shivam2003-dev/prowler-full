@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -260,7 +260,7 @@ describe("ScansPageShell", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("hides Import Findings in OSS and Local Server", () => {
+  it("shows Import Findings in OSS and Local Server", () => {
     // Given
     vi.stubEnv("UI_CLOUD_ENABLED", "false");
 
@@ -277,8 +277,47 @@ describe("ScansPageShell", () => {
 
     // Then
     expect(
-      screen.queryByRole("button", { name: /import findings/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: /import findings/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the import dialog when the sidebar's CLI Import link is followed", async () => {
+    // Given
+    vi.stubEnv("UI_CLOUD_ENABLED", "false");
+    searchParamsValue.current = "import=open";
+
+    // When
+    render(
+      <ScansPageShell
+        providers={providers}
+        hasManageScansPermission
+        hasManageIngestionsPermission
+      >
+        <div>Scans table</div>
+      </ScansPageShell>,
+    );
+
+    // Then
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("keeps the import dialog closed without the link", () => {
+    // Given
+    vi.stubEnv("UI_CLOUD_ENABLED", "false");
+
+    // When
+    render(
+      <ScansPageShell
+        providers={providers}
+        hasManageScansPermission
+        hasManageIngestionsPermission
+      >
+        <div>Scans table</div>
+      </ScansPageShell>,
+    );
+
+    // Then
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows the CLI import banner in Cloud", () => {
@@ -291,7 +330,7 @@ describe("ScansPageShell", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /import findings from prowler cli/i,
+      /import findings from the cli/i,
     );
     expect(screen.getByRole("link", { name: /learn more/i })).toHaveAttribute(
       "href",
@@ -299,7 +338,7 @@ describe("ScansPageShell", () => {
     );
   });
 
-  it("hides the CLI import banner outside Cloud", () => {
+  it("shows the CLI import banner outside Cloud", () => {
     vi.stubEnv("UI_CLOUD_ENABLED", "false");
 
     render(
@@ -308,7 +347,7 @@ describe("ScansPageShell", () => {
       </ScansPageShell>,
     );
 
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
   it("keeps launch scan, import findings, and mutelist with tabs", () => {
@@ -431,7 +470,11 @@ describe("ScansPageShell", () => {
       </ScansPageShell>,
     );
 
-    await user.click(screen.getByRole("button", { name: /close/i }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /close/i,
+      }),
+    );
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     // History API (not router.replace) so Next.js does not refetch and reload the page;
@@ -460,7 +503,11 @@ describe("ScansPageShell", () => {
 
     expect(screen.getByRole("dialog")).toHaveTextContent(/launch scan/i);
 
-    await user.click(screen.getByRole("button", { name: /close/i }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /close/i,
+      }),
+    );
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(pushMock).not.toHaveBeenCalled();

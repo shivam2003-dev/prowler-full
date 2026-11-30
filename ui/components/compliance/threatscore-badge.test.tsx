@@ -50,6 +50,8 @@ describe("ThreatScoreBadge", () => {
       "opens the paid plan upgrade instead of %s",
       async (label) => {
         // Given
+        // Subscriptions exist only in Prowler Cloud; self-hosted locks by role.
+        vi.stubEnv("UI_CLOUD_ENABLED", "true");
         const user = userEvent.setup();
         render(
           <ThreatScoreBadge

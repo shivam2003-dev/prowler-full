@@ -74,7 +74,7 @@ export default async function Home({
     getSamplePreviewState(),
     getAllProviders(),
     getAllProviderGroups(),
-    getLighthouseOverviewBannerHref(isCloud(), getLighthouseV2Configurations),
+    getLighthouseOverviewBannerHref(true, getLighthouseV2Configurations),
   ]);
 
   // No completed scan yet: the demo account stands in for the tenant's data.
@@ -87,12 +87,14 @@ export default async function Home({
           page={SAMPLE_PREVIEW_PAGE.OVERVIEW}
         />
         <OverviewSamplePreview
-          showIssues={isCloud()}
+          showIssues
           complianceWatchlist={await getSampleComplianceTotals()}
         />
       </ContentLayout>
     );
   }
+
+  const showAgentsBanner = isCloud();
 
   return (
     <ContentLayout title="Overview" icon={<SquareChartGantt />}>
@@ -102,24 +104,27 @@ export default async function Home({
         providers={providersData?.data ?? []}
         groups={providerGroupsData?.data ?? []}
       />
-      {/* Agents banner shows everywhere; Lighthouse is Cloud-only, so on a
-          local server the agents banner is the only child and fills the row. */}
-      <div className="mb-6 flex flex-col gap-6 lg:flex-row">
-        {lighthouseBannerHref ? (
-          <div className="min-w-0 lg:flex-1">
-            <OverviewBanner
-              variant={OVERVIEW_BANNER_VARIANT.LIGHTHOUSE}
-              href={lighthouseBannerHref}
-            />
-          </div>
-        ) : null}
-        <div className="min-w-0 lg:flex-1">
-          <OverviewBanner
-            variant={OVERVIEW_BANNER_VARIANT.AGENTS}
-            href={DOCS_URLS.AI_AGENTS}
-          />
+      {/* The agents banner promotes Prowler Cloud, so it only shows there. */}
+      {(lighthouseBannerHref || showAgentsBanner) && (
+        <div className="mb-6 flex flex-col gap-6 lg:flex-row">
+          {lighthouseBannerHref ? (
+            <div className="min-w-0 lg:flex-1">
+              <OverviewBanner
+                variant={OVERVIEW_BANNER_VARIANT.LIGHTHOUSE}
+                href={lighthouseBannerHref}
+              />
+            </div>
+          ) : null}
+          {showAgentsBanner ? (
+            <div className="min-w-0 lg:flex-1">
+              <OverviewBanner
+                variant={OVERVIEW_BANNER_VARIANT.AGENTS}
+                href={DOCS_URLS.AI_AGENTS}
+              />
+            </div>
+          ) : null}
         </div>
-      </div>
+      )}
 
       {/* One row shared evenly by however many filters render, from tablet up. */}
       <div className="mb-6 flex flex-col gap-6 md:flex-row md:*:min-w-0 md:*:flex-1">
@@ -134,11 +139,9 @@ export default async function Home({
           </Suspense>
         }
         exploitability={
-          isCloud() ? (
-            <Suspense fallback={<ExploitabilityChartSkeleton />}>
-              <ExploitabilityChartSSR searchParams={resolvedSearchParams} />
-            </Suspense>
-          ) : undefined
+          <Suspense fallback={<ExploitabilityChartSkeleton />}>
+            <ExploitabilityChartSSR searchParams={resolvedSearchParams} />
+          </Suspense>
         }
         checkFindings={
           <Suspense fallback={<StatusChartSkeleton />}>
@@ -171,11 +174,9 @@ export default async function Home({
           </Suspense>
         }
         topIssues={
-          isCloud() ? (
-            <Suspense fallback={<TopIssuesSkeleton />}>
-              <TopIssuesSSR searchParams={resolvedSearchParams} />
-            </Suspense>
-          ) : undefined
+          <Suspense fallback={<TopIssuesSkeleton />}>
+            <TopIssuesSSR searchParams={resolvedSearchParams} />
+          </Suspense>
         }
         severityOverTime={
           <Suspense fallback={<FindingSeverityOverTimeSkeleton />}>

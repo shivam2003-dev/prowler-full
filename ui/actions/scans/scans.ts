@@ -450,6 +450,33 @@ export const updateScan = async (formData: FormData) => {
   }
 };
 
+/** Stops a queued or running scan. A cancelled scan cannot be resumed. */
+export const cancelScan = async (
+  scanId: string,
+): Promise<{ success: true } | { error: string }> => {
+  const headers = await getAuthHeaders({ contentType: false });
+
+  try {
+    const response = await fetch(`${apiBaseUrl}/scans/${scanId}/cancel`, {
+      method: "POST",
+      headers,
+    });
+    if (response.ok) {
+      revalidatePath("/scans");
+      return { success: true };
+    }
+    if (response.status === 409) {
+      return { error: "This scan has already finished." };
+    }
+    if (response.status === 403) {
+      return { error: "Your role needs the Manage Scans permission." };
+    }
+    return { error: "Could not cancel the scan. Try again." };
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
 export const getExportsZip = async (scanId: string) => {
   if (await isReportDownloadLocked()) {
     return { error: REPORT_DOWNLOAD_LOCKED_ERROR };

@@ -133,6 +133,8 @@ from api.models import (
 )
 from api.pagination import ComplianceOverviewPagination
 from api.rbac.permissions import (
+    REPORT_DOWNLOAD_PERMISSIONS,
+    SCAN_REPORT_DOWNLOAD_ACTIONS,
     TASK_REVOKE_PERMISSIONS,
     Permissions,
     get_integrations,
@@ -258,7 +260,11 @@ from api.v1.serializers import (
     UserUpdateSerializer,
 )
 from botocore.exceptions import ClientError, NoCredentialsError, ParamValidationError
+from celery import states
 from celery.result import AsyncResult
+from compliance_watchlist.services import (
+    watchlisted_ids as watchlisted_compliance_ids,
+)
 from config.custom_logging import BackendLogger
 from config.env import env
 from config.settings.social_login import (
@@ -342,8 +348,10 @@ from rest_framework_simplejwt.token_blacklist.models import (
 from tasks.beat import schedule_provider_scan
 from tasks.jobs.attack_paths import db_utils as attack_paths_db_utils
 from tasks.jobs.export import get_s3_client, get_s3_presign_client
+from tasks.jobs.orphan_recovery import revoke_task
 from tasks.tasks import (
     QUEUED_SCAN_TASK_STATE,
+    _dispatch_next_queued_provider_scan_best_effort,
     backfill_compliance_summaries_task,
     backfill_scan_resource_summaries_task,
     check_integration_connection_task,
@@ -902,7 +910,10 @@ class TenantFinishACSView(FinishACSView):
         requested_domain = organization_slug.lower()
         configured_domain = saml_config.email_domain.lower()
         email_domain = user.email.rsplit("@", 1)[-1].lower()
-        if configured_domain != requested_domain or email_domain != configured_domain:
+        if (
+            configured_domain != requested_domain
+            or email_domain not in saml_config.allowed_email_domains
+        ):
             logger.error("SAML email domain does not match requested organization")
             self._rollback_saml_user(request)
             callback_url = env.str("AUTH_URL")
@@ -2286,7 +2297,9 @@ class ScanViewSet(ProviderVisibilityMixin, BaseRLSViewSet):
         """
         Returns the required permissions based on the request method.
         """
-        if self.request.method in SAFE_METHODS:
+        if self.action in SCAN_REPORT_DOWNLOAD_ACTIONS:
+            self.required_permissions = REPORT_DOWNLOAD_PERMISSIONS
+        elif self.request.method in SAFE_METHODS:
             # No permissions required for GET requests
             self.required_permissions = []
         else:
@@ -2550,6 +2563,56 @@ class ScanViewSet(ProviderVisibilityMixin, BaseRLSViewSet):
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
 
         return response
+
+    @extend_schema(
+        tags=["Scan"],
+        summary="Cancel a scan",
+        description=(
+            "Cancel a scan that is queued or executing. A running scan's task is "
+            "terminated; a scan left executing after its worker died is closed the "
+            "same way. Findings already stored for the scan are kept. The next scan "
+            "queued for the same provider, if any, is then released."
+        ),
+        request=None,
+        responses={
+            200: ScanSerializer,
+            409: OpenApiResponse(description="The scan has already finished"),
+        },
+    )
+    @action(detail=True, methods=["post"], url_name="cancel")
+    def cancel(self, request, pk=None):
+        scan = self.get_object()
+        if scan.state not in (StateChoices.AVAILABLE, StateChoices.EXECUTING):
+            return Response(
+                {"detail": f"This scan is already {scan.state}."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        tenant_id = str(request.tenant_id)
+        was_executing = scan.state == StateChoices.EXECUTING
+        with rls_transaction(tenant_id, using=MainRouter.default_db):
+            scan = Scan.objects.select_for_update().get(pk=scan.pk)
+            task_result = scan.task.task_runner_task if scan.task else None
+            if task_result is not None:
+                # A queued scan has no message on the broker yet; revoking is
+                # harmless there and stops a running or redelivered one.
+                revoke_task(task_result, terminate=True)
+                task_result.status = states.REVOKED
+                task_result.date_done = datetime.now(tz=UTC)
+                task_result.save(update_fields=["status", "date_done"])
+            scan.state = StateChoices.CANCELLED
+            scan.completed_at = datetime.now(tz=UTC)
+            scan.save(update_fields=["state", "completed_at", "updated_at"])
+
+        if was_executing:
+            _dispatch_next_queued_provider_scan_best_effort(
+                tenant_id, str(scan.provider_id)
+            )
+        scan.refresh_from_db()
+        return Response(
+            ScanSerializer(scan, context=self.get_serializer_context()).data,
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=["get"], url_name="report")
     def report(self, request, pk=None):
@@ -6801,6 +6864,12 @@ class OverviewViewSet(ProviderFilterParamsMixin, BaseRLSViewSet):
                 for cid, data in sorted(compliance_data.items())
             ]
 
+        if query_params.get("filter[in_watchlist]") == "true":
+            watched = watchlisted_compliance_ids(str(tenant_id))
+            response_data = [
+                row for row in response_data if row["compliance_id"] in watched
+            ]
+
         return Response(
             self.get_serializer(response_data, many=True).data,
             status=status.HTTP_200_OK,
@@ -7153,6 +7222,10 @@ class IntegrationJiraViewSet(BaseRLSViewSet):
                 project_key=project_key,
                 issue_type=issue_type,
                 finding_ids=finding_ids,
+                dispatch_mode=serializer.validated_data.get(
+                    "dispatch_mode", "individual"
+                ),
+                created_by_id=str(request.user.id),
             )
         prowler_task = Task.objects.get(id=task.id)
         serializer = TaskSerializer(prowler_task)

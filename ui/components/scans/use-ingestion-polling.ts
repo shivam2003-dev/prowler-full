@@ -21,6 +21,8 @@ interface UseIngestionPollingOptions {
   onFailed: (target: IngestionPollingTarget) => void;
   onProgress: (target: IngestionPollingTarget) => void;
   onTrackingError: (target: IngestionPollingTarget, error: string) => void;
+  /** The dialog is already open when the hook mounts (deep link). */
+  initiallyVisible?: boolean;
 }
 
 const isTerminal = (ingestion: Ingestion): boolean =>
@@ -48,9 +50,10 @@ export const useIngestionPolling = ({
   onFailed,
   onProgress,
   onTrackingError,
+  initiallyVisible = false,
 }: UseIngestionPollingOptions) => {
   const controllerRef = useRef<AbortController | null>(null);
-  const dialogVisibleRef = useRef(false);
+  const dialogVisibleRef = useRef(initiallyVisible);
   const mountedRef = useRef(true);
   const timeoutRef = useRef<number | null>(null);
 
